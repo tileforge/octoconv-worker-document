@@ -32,7 +32,9 @@ Verify the manifest, session messages and completion reports for all
 server and a test converter. They require no Core installation.
 
 ```bash
-go test ./cmd/document-worker -run 'Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$' -v
+go test ./internal/convert -run '^TestPairsMatchTheManifestAndFilters$' -v
+go test ./cmd/document-worker -v \
+  -run '^Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$'
 ```
 
 For actual document conversion, provide `soffice` on `PATH`. The separate
