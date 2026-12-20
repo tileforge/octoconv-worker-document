@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">OctoConv Document Worker</title>
+  <desc id="desc">Spreadsheet cells travel from an XLSX workbook to a PDF page.</desc>
+  <rect width="100%" height="100%" rx="24" fill="#101A22"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+  <g transform="translate(54 12)">
+<text x="0" y="52" font-size="22" fill="#79D5BC" font-weight="620" letter-spacing="2">LIBREOFFICE</text>
+    <text x="0" y="133" font-size="64" fill="#F2F5F4" font-weight="700" >Convert</text>
+    <text x="0" y="202" font-size="64" fill="#F2F5F4" font-weight="700" >Office files</text>
+    <text x="0" y="285" font-size="25" fill="#A8B9C4" font-weight="500" >Text, spreadsheets and slides</text>
+</g>
+    <path d="M557 48V312" stroke="#324953" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <g transform="translate(591 39)">
+<rect x="12" y="31" width="220" height="193" rx="9" fill="#213742"/>
+    <text x="122" y="68" font-size="22" fill="#79D5BC" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">Budget</text>
+    <g transform="translate(34 22)">
+<rect x="16" y="55" width="144" height="26" rx="1" fill="#458A80"/>
+    <path d="M16 81H160V177H16ZM16 113H160M16 145H160M67 55V177M116 55V177" stroke="#A8B9C4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <rect x="68" y="114" width="47" height="30" rx="0" fill="#79D5BC"/>
+    <rect x="123" y="154" width="29" height="12" rx="2" fill="#458A80"/>
+</g>
+<path d="M259 127H313M297 111L313 127 297 143" stroke="#79D5BC" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<g transform="translate(368 21)">
+<path d="M0 0H142L176 34V212H0Z" fill="#F2F5F4"/>
+    <path d="M142 0V34H176Z" fill="#79D5BC"/>
+    <text x="17" y="39" font-size="21" fill="#101A22" font-weight="700" >Budget</text>
+    <rect x="16" y="55" width="144" height="26" rx="1" fill="#458A80"/>
+    <path d="M16 81H160V177H16ZM16 113H160M16 145H160M67 55V177M116 55V177" stroke="#A8B9C4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    <rect x="68" y="114" width="47" height="30" rx="0" fill="#79D5BC"/>
+    <rect x="123" y="154" width="29" height="12" rx="2" fill="#458A80"/>
+</g>
+<text x="122" y="270" font-size="23" fill="#A8B9C4" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">XLSX</text>
+    <text x="456" y="270" font-size="23" fill="#79D5BC" font-weight="600" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">PDF</text>
+</g>
+  </g>
+</svg>
