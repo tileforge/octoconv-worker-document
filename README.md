@@ -37,16 +37,26 @@ go test ./cmd/document-worker -v \
   -run '^Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$'
 ```
 
-For actual document conversion, provide `soffice` on `PATH`. The separate
-[preview tests](internal/convert/documentrender_test.go) also use `pdftoppm`.
-Run `go test -v ./...` to see which checks ran on this machine.
+## Run with Landlock
 
-## Deployment status
+Each LibreOffice and Poppler process starts inside its own Landlock
+ruleset. The worker checks both engines and verifies denial of access to
+an unrelated file before connecting to Core. Use Linux with Landlock
+ABI 3 or newer and a private, writable `/tmp` per container.
 
-The client speaks [Worker Protocol v2](https://github.com/tileforge/octoconv/blob/main/docs/WORKER-PROTOCOL.md). The conversion
-capability stays at version 1. [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) does not
-provision the Document worker. This process has no Landlock isolation.
-Use trusted fixtures in an isolated environment until confinement is verified.
+Run the startup check from the worker checkout without credentials.
+
+```bash
+docker build -t octoconv-document .
+docker run --rm --network none --read-only --cap-drop ALL \
+  --security-opt no-new-privileges:true --tmpfs /tmp --tmpfs /var/tmp \
+  octoconv-document --check-sandbox
+```
+
+With a [Standalone](https://github.com/tileforge/octoconv/tree/main/deploy/standalone)
+version that includes the `document` profile, add it to `COMPOSE_PROFILES`
+in `deploy/standalone/.env`. Run `docker compose up -d --build` from that
+directory. This enables Office conversions over Worker Protocol v2.
 
 The [render manifest](schema/manifest-document-render.json) describes six
 Office-to-PNG pairs. The current Core registry rejects this manifest.
