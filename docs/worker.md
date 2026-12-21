@@ -2,17 +2,36 @@
 
 [Overview](../README.md) · [Worker Protocol](https://github.com/tileforge/octoconv/blob/main/docs/WORKER-PROTOCOL.md)
 
-## Prepare the test environment
+## Isolation
 
-Use a dedicated, isolated host with LibreOffice and trusted fixtures.
-This worker executes `soffice` without Landlock. Keep untrusted files off
-this host until filesystem confinement is implemented and measured.
+Use the [Debian 12 image](../Dockerfile) or provide the same Linux paths.
+Both `/usr/bin/soffice` and `/usr/bin/pdftoppm` are required for preflight.
+The worker exits before HELLO when the kernel lacks Landlock ABI 3,
+a ruleset cannot be installed or the sample ODT fails to produce a
+nonblank preview. Run `document-worker --check-sandbox` to check a host.
+
+Run one unprivileged process per container. Give each container a private
+writable `/tmp` and `/var/tmp`. LibreOffice needs permission to create
+sockets and unlink files under `/tmp` for single-instance IPC. Never
+share that directory with the host or other workers. Put credentials
+in a separate read-only mount such as `/identity`.
+
+The subprocess gets a private job directory, a minimal environment and
+[read grants for the engine and its runtime](../internal/sandbox/landlock_linux.go).
+Only LibreOffice gets IPC permissions. Landlock ABI 4 and later also
+restrict TCP connections in the helper. Apply network policy separately
+to restrict container egress. The parent still needs Core and storage.
+
+## Registration
 
 Have the operator register `octoconv.convert.document` version 1 using the
 [conversion manifest](../schema/manifest-document-convert.json).
 Keep the manifest bytes unchanged. The current Core accepts this manifest
 for conversion and excludes the separate render pairs from its registry.
-There is no Standalone profile or automated enrollment for Document.
+Standalone installations that support the `document` profile provision the
+identity automatically. For remote enrollment select `document` and use
+`--type document` in the [enrollment guide](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/REMOTE.md).
+Use `remote DOCUMENT /usr/local/bin/document-worker` as launcher arguments.
 
 ## Manual configuration
 

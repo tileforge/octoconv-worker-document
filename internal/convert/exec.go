@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 	"syscall"
 	"time"
+
+	"github.com/tileforge/octoconv-worker-document/internal/sandbox"
 )
 
 const (
@@ -63,13 +63,13 @@ func (t *tailBuffer) String() string {
 	return fmt.Sprintf("[octoconv: %d earlier bytes of engine output discarded]\n%s", t.dropped, t.buf)
 }
 
-func runCommand(ctx context.Context, env []string, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+func runCommand(ctx context.Context, job, scratch, name string, args ...string) error {
+	cmd, err := sandbox.Command(job, scratch, name, args...)
+	if err != nil {
+		return err
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = engineWaitDelay
-	if env != nil {
-		cmd.Env = env
-	}
 	stdout := &tailBuffer{max: engineOutputLimit}
 	stderr := &tailBuffer{max: engineOutputLimit}
 	cmd.Stdout = stdout
@@ -90,18 +90,4 @@ func runCommand(ctx context.Context, env []string, name string, args ...string) 
 		}
 		return nil
 	}
-}
-
-func engineEnv(tmpDir string) []string {
-	keep := []string{"PATH", "HOME", "LANG", "LC_ALL"}
-	env := make([]string, 0, len(keep)+1)
-	for _, key := range keep {
-		if value, ok := os.LookupEnv(key); ok {
-			env = append(env, key+"="+value)
-		}
-	}
-	if tmpDir != "" {
-		env = append(env, "TMPDIR="+tmpDir)
-	}
-	return env
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/tileforge/octoconv-worker-document/internal/convert"
+	"github.com/tileforge/octoconv-worker-document/internal/sandbox"
 )
 
 const (
@@ -183,6 +184,11 @@ type protocolClient struct {
 }
 
 func newProtocolClient(dial protocolDial) (*protocolClient, error) {
+	for _, path := range []string{dial.keyFile, dial.certFile, dial.caFile, dial.manifestFile} {
+		if err := sandbox.CheckCredential(path); err != nil {
+			return nil, fmt.Errorf("document protocol files: %w", err)
+		}
+	}
 	cert, err := tls.LoadX509KeyPair(dial.certFile, dial.keyFile)
 	if err != nil {
 		return nil, errors.New("document protocol client certificate")

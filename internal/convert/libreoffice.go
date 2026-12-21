@@ -14,7 +14,6 @@ func init() {
 }
 
 // LibreOfficeConverter shells out to soffice for the twelve document pairs.
-// A zero value runs soffice directly. It does not apply Landlock.
 type LibreOfficeConverter struct{}
 
 // Pairs returns the twelve pairs in LibreOffice filter order.
@@ -88,7 +87,7 @@ func (LibreOfficeConverter) Convert(ctx context.Context, inPath, outPath string,
 		"--outdir", workDir,
 		inPath,
 	}
-	if err := runCommand(ctx, engineEnv(tmpDir), "soffice", args...); err != nil {
+	if err := runCommand(ctx, workDir, tmpDir, "soffice", args...); err != nil {
 		return fmt.Errorf("libreoffice: %w", err)
 	}
 	produced := filepath.Join(workDir, strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))+"."+target)

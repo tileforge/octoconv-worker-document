@@ -26,7 +26,6 @@ const (
 )
 
 // DocumentRenderConverter draws one office file as a primary square PNG.
-// A zero value runs soffice and pdftoppm directly. It does not apply Landlock.
 type DocumentRenderConverter struct{}
 
 // Operation reports the render operation.
@@ -148,7 +147,7 @@ func exportDocumentPDF(ctx context.Context, inPath, workDir string) (string, err
 		"--outdir", workDir,
 		inPath,
 	}
-	if err := runCommand(ctx, engineEnv(tmpDir), "soffice", args...); err != nil {
+	if err := runCommand(ctx, filepath.Dir(workDir), tmpDir, "soffice", args...); err != nil {
 		return "", fmt.Errorf("document render: %w", err)
 	}
 	produced := filepath.Join(workDir, strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))+".pdf")
@@ -166,7 +165,7 @@ func rasterSquare(ctx context.Context, pdfPath, workDir string, edge int) (image
 		return nil, fmt.Errorf("document render: mkdir engine tmp: %w", err)
 	}
 	base := filepath.Join(workDir, "page")
-	err := runCommand(ctx, engineEnv(tmpDir), "pdftoppm", "-png", "-scale-to", strconv.Itoa(edge), pdfPath, base)
+	err := runCommand(ctx, workDir, tmpDir, "pdftoppm", "-png", "-scale-to", strconv.Itoa(edge), pdfPath, base)
 	if err != nil {
 		return nil, fmt.Errorf("document render: %w", err)
 	}

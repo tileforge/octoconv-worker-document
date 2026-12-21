@@ -10,14 +10,28 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/tileforge/octoconv-worker-document/internal/convert"
+	"github.com/tileforge/octoconv-worker-document/internal/sandbox"
 )
 
 func main() {
+	sandbox.RunHelper()
 	if err := refuseLegacyStores(); err != nil {
 		log.Fatalf("document protocol: %v", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	checkCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	err := convert.CheckSandbox(checkCtx)
+	cancel()
+	if err != nil {
+		log.Fatalf("document sandbox check: %v", err)
+	}
+	log.Print("document sandbox ready: LibreOffice and Poppler verified")
+	if len(os.Args) == 2 && os.Args[1] == "--check-sandbox" {
+		return
+	}
 	dial, err := loadProtocolDial()
 	if err != nil {
 		log.Fatalf("document protocol: %v", err)
