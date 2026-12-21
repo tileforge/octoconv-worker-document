@@ -16,6 +16,14 @@ There is no Standalone profile or automated enrollment for Document.
 
 ## Manual configuration
 
+Use direct file access (`WORKER_FILE_ACCESS=direct` on Core). Provide
+signed HTTPS links that work without redirects. File downloads and uploads
+carry no session or attempt token, so a gateway that requires those tokens
+cannot serve this worker.
+
+The worker needs a writable job directory under `TMPDIR` or, by default,
+`/tmp`.
+
 Build the binary from this repository with Go 1.27.3 or later.
 Use one approved worker UUID and one matching manifest per process.
 Mount credentials read-only. The certificate's worker UUID must match

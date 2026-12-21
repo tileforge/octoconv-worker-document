@@ -57,6 +57,21 @@ func renderDocument(ctx context.Context, inPath, outPath string, opts map[string
 	if err != nil {
 		return err
 	}
+	// LibreOffice can import plain text even when the file has an Office
+	// extension. Check the package before letting it choose an import filter.
+	f, info, err := OpenJobFile(inPath)
+	if err != nil {
+		return fmt.Errorf("document render: open input: %w", err)
+	}
+	format, err := SniffContainer(f, info.Size())
+	f.Close()
+	if err != nil {
+		return fmt.Errorf("document render: input container: %w", err)
+	}
+	if format != NormalizeFormat(filepath.Ext(inPath)) {
+		return fmt.Errorf("document render: input container does not match the file extension")
+	}
+
 	workDir, err := os.MkdirTemp(filepath.Dir(outPath), ".doc-render-")
 	if err != nil {
 		return fmt.Errorf("document render: mkdir workspace: %w", err)

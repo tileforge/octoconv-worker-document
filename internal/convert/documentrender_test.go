@@ -17,6 +17,35 @@ import (
 	"testing"
 )
 
+func TestDocumentRenderRejectsInvalidContainer(t *testing.T) {
+	// The check must work before starting any external engine.
+	t.Setenv("PATH", t.TempDir())
+	for _, tc := range []struct {
+		name string
+		src  []byte
+	}{
+		{"text.docx", []byte("not an Office document")},
+		{"text.xlsx", []byte("not a workbook")},
+		{"renamed.xlsx", docxWithText("X")},
+		{"renamed.odt", officeWithMark("ods")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			in, out := filepath.Join(dir, tc.name), filepath.Join(dir, "preview.png")
+			if err := os.WriteFile(in, tc.src, 0600); err != nil {
+				t.Fatal(err)
+			}
+			err := (DocumentRenderConverter{}).Convert(t.Context(), in, out, nil)
+			if err == nil || !strings.Contains(err.Error(), "input container") {
+				t.Fatalf("expected container rejection, got %v", err)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Fatal("unexpected preview")
+			}
+		})
+	}
+}
+
 func TestDocumentRenderDocx(t *testing.T) {
 	t.Run("Letterbox", func(t *testing.T) {
 		src := image.NewNRGBA(image.Rect(0, 0, 100, 200))
