@@ -64,7 +64,19 @@ See [worker setup](docs/worker.md) for the supported conversion path.
 
 ## Development
 
-Run from the repository root with Go 1.27.3 or later.
+From the repository root with [mise](https://mise.jdx.dev/), run
+
+```sh
+mise install
+mise run build
+mise run lint
+mise run test
+```
+
+The worker binary goes into `bin/`. The tasks use Go's existing build,
+vet and test commands.
+
+Without mise, use Go 1.27.3 or later.
 
 ```bash
 go build ./...
