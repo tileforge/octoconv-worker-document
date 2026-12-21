@@ -1,9 +1,63 @@
-# octoconv-worker-document
+# 🐙 OctoConv Document Worker
 
-Document worker for OctoConv. One process serves one approved manifest over Worker Protocol v1.
+Convert spreadsheets, slides and text documents with LibreOffice. Export any of
+six Office formats to PDF or switch between Office and OpenDocument formats.
 
-The process reads `DOCUMENT_PROTOCOL_CORE_URL`, `DOCUMENT_PROTOCOL_CLIENT_CERT`, `DOCUMENT_PROTOCOL_CLIENT_KEY`, `DOCUMENT_PROTOCOL_CLIENT_CA`, `DOCUMENT_PROTOCOL_WORKER_ID`, and `DOCUMENT_PROTOCOL_MANIFEST_PATH`. It refuses to start when `DATABASE_URL` or `REDIS_ADDR` is set. `DOCUMENT_WORKER_CONCURRENCY` must be unset or `1`. Hello and pull advertise one slot, and one conversion runs at a time.
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/readme/hero-mobile.svg">
+    <img src="assets/readme/hero.svg" width="100%"
+         alt="Spreadsheet cells travel from an XLSX workbook to a PDF page.">
+  </picture>
+</p>
 
-`schema/manifest-document-convert.json` is capability `octoconv.convert.document`. It names the twelve LibreOffice pairs: docx, odt, xlsx, ods, pptx, and odp to pdf, plus docx↔odt, xlsx↔ods, and pptx↔odp.
+[Quick start](#quick-start) · [Formats](#formats) · [Worker setup](docs/worker.md) · [Conversion manifest](schema/manifest-document-convert.json)
 
-`soffice` must be on `PATH`. Render also needs `pdftoppm` on `PATH`. This process does not apply Landlock. The in-repo document worker does. Do not move document jobs onto this process until that confinement is measured.
+## Formats
+
+| Source | PDF export | Editable conversion |
+|---|---|---|
+| DOCX or ODT | PDF | DOCX ↔ ODT |
+| XLSX or ODS | PDF | XLSX ↔ ODS |
+| PPTX or ODP | PDF | PPTX ↔ ODP |
+
+The [conversion manifest](schema/manifest-document-convert.json) contains
+12 ordered pairs. Send no conversion options. This worker rejects a
+nonempty `parameters` object, including `pdf_profile`.
+
+## Quick start
+
+Verify the manifest, session messages and completion reports for all
+12 conversions with Go 1.27.3 or later. These tests use a local HTTPS
+server and a test converter. They require no Core installation.
+
+```bash
+go test ./internal/convert -run '^TestPairsMatchTheManifestAndFilters$' -v
+go test ./cmd/document-worker -v \
+  -run '^Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$'
+```
+
+For actual document conversion, provide `soffice` on `PATH`. The separate
+[preview tests](internal/convert/documentrender_test.go) also use `pdftoppm`.
+Run `go test -v ./...` to see which checks ran on this machine.
+
+## Deployment status
+
+The client speaks [Worker Protocol v2](https://github.com/tileforge/octoconv/blob/main/docs/WORKER-PROTOCOL.md). The conversion
+capability stays at version 1. [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) does not
+provision the Document worker. This process has no Landlock isolation.
+Use trusted fixtures in an isolated environment until confinement is verified.
+
+The [render manifest](schema/manifest-document-render.json) describes six
+Office-to-PNG pairs. The current Core registry rejects this manifest.
+See [worker setup](docs/worker.md) for the supported conversion path.
+
+## Development
+
+Run from the repository root with Go 1.27.3 or later.
+
+```bash
+go build ./...
+go vet ./...
+go test ./...
+```

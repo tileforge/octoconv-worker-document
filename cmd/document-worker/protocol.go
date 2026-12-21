@@ -25,6 +25,8 @@ import (
 )
 
 const (
+	protocolVersion = 2
+
 	envProtocolCoreURL  = "DOCUMENT_PROTOCOL_CORE_URL"
 	envProtocolCert     = "DOCUMENT_PROTOCOL_CLIENT_CERT"
 	envProtocolKey      = "DOCUMENT_PROTOCOL_CLIENT_KEY"
@@ -362,8 +364,13 @@ func heartbeatEvery(seconds int) time.Duration {
 	return time.Duration(seconds) * time.Second
 }
 
+// Heartbeat, lease and DELETE have the same version-only request body.
+func protocolOnlyBody() []byte {
+	return fmt.Appendf(nil, `{"protocol_version":%d}`, protocolVersion)
+}
+
 func (c *protocolClient) heartbeatLoop(ctx context.Context) {
-	body := []byte(`{"protocol_version":1}`)
+	body := protocolOnlyBody()
 	timer := time.NewTimer(c.beatEvery)
 	defer timer.Stop()
 	for {
@@ -501,7 +508,7 @@ func (c *protocolClient) deleteSession(ctx context.Context) error {
 		c.coreHTTP,
 		http.MethodDelete,
 		target,
-		[]byte(`{"protocol_version":1}`),
+		protocolOnlyBody(),
 		c.sessionToken,
 		"",
 		"",
@@ -541,7 +548,7 @@ type helloRequestJSON struct {
 
 func (c *protocolClient) hello(ctx context.Context) (helloJSON, error) {
 	body, err := json.Marshal(helloRequestJSON{
-		ProtocolVersion: 1,
+		ProtocolVersion: protocolVersion,
 		WorkerID:        c.workerID.String(),
 		ManifestSHA256:  c.manifestSHA,
 		FreeSlots:       c.freeSlots,
@@ -580,17 +587,18 @@ type fileLinkJSON struct {
 }
 
 type assignmentJSON struct {
-	JobID             string         `json:"job_id"`
-	StepID            string         `json:"step_id"`
-	AttemptID         string         `json:"attempt_id"`
-	AttemptToken      string         `json:"attempt_token"`
-	CapabilityID      string         `json:"capability_id"`
-	CapabilityVersion int            `json:"capability_version"`
-	AttemptDeadline   string         `json:"attempt_deadline"`
-	LeaseExpiresAt    string         `json:"lease_expires_at"`
-	Limits            limitsJSON     `json:"limits"`
-	Inputs            []fileLinkJSON `json:"inputs"`
-	Outputs           []fileLinkJSON `json:"outputs"`
+	Parameters        json.RawMessage `json:"parameters,omitempty"`
+	JobID             string          `json:"job_id"`
+	StepID            string          `json:"step_id"`
+	AttemptID         string          `json:"attempt_id"`
+	AttemptToken      string          `json:"attempt_token"`
+	CapabilityID      string          `json:"capability_id"`
+	CapabilityVersion int             `json:"capability_version"`
+	AttemptDeadline   string          `json:"attempt_deadline"`
+	LeaseExpiresAt    string          `json:"lease_expires_at"`
+	Limits            limitsJSON      `json:"limits"`
+	Inputs            []fileLinkJSON  `json:"inputs"`
+	Outputs           []fileLinkJSON  `json:"outputs"`
 }
 
 type limitsJSON struct {
@@ -611,7 +619,7 @@ func (c *protocolClient) pull(ctx context.Context) (pullResponseJSON, error) {
 		wait = 20
 	}
 	body, err := json.Marshal(pullRequestJSON{
-		ProtocolVersion: 1,
+		ProtocolVersion: protocolVersion,
 		PullRequestID:   uuid.NewString(),
 		FreeSlots:       c.freeSlots,
 		WaitSeconds:     wait,
@@ -660,6 +668,17 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 	}
 	if asgn.AttemptID == "" || asgn.AttemptToken == "" {
 		return errors.New("assignment")
+	}
+	if asgn.CapabilityVersion != 1 || asgn.CapabilityID != "octoconv."+c.operation+".document" {
+		return c.fail(ctx, asgn, "engine_error", "capability")
+	}
+	// Neither document manifest supports options yet. A v2 assignment
+	// must not silently lose a requested export setting.
+	if len(asgn.Parameters) != 0 {
+		var params map[string]json.RawMessage
+		if json.Unmarshal(asgn.Parameters, &params) != nil || params == nil || len(params) != 0 {
+			return c.fail(ctx, asgn, "engine_error", "parameters")
+		}
 	}
 	primary, ok := assignmentOutputs(asgn.Outputs)
 	if !oneLink(asgn.Inputs, "source") || !ok {
@@ -749,7 +768,7 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		return nil
 	}
 	completeBody, err := json.Marshal(completeJSON{
-		ProtocolVersion: 1,
+		ProtocolVersion: protocolVersion,
 		Artifacts:       artifacts,
 	})
 	if err != nil {
@@ -1044,7 +1063,7 @@ func (c *protocolClient) renewUntil(attempt context.Context, asgn assignmentJSON
 }
 
 func (c *protocolClient) renew(ctx context.Context, asgn assignmentJSON) (time.Time, controlJSON, error) {
-	body := []byte(`{"protocol_version":1}`)
+	body := protocolOnlyBody()
 	raw, err := c.postCore(
 		ctx,
 		"/worker/v1/attempts/"+url.PathEscape(asgn.AttemptID)+"/lease",
@@ -1094,7 +1113,7 @@ func (c *protocolClient) postProgress(ctx context.Context, asgn assignmentJSON, 
 	if percent < 0 || percent > 99 {
 		return errors.New("progress")
 	}
-	body, err := json.Marshal(progressJSON{ProtocolVersion: 1, Percent: percent})
+	body, err := json.Marshal(progressJSON{ProtocolVersion: protocolVersion, Percent: percent})
 	if err != nil {
 		return err
 	}
@@ -1126,7 +1145,7 @@ func (c *protocolClient) fail(ctx context.Context, asgn assignmentJSON, code, me
 	if message == "" {
 		message = "conversion failed"
 	}
-	body, err := json.Marshal(failJSON{ProtocolVersion: 1, EngineCode: code, Message: message})
+	body, err := json.Marshal(failJSON{ProtocolVersion: protocolVersion, EngineCode: code, Message: message})
 	if err != nil {
 		return err
 	}
@@ -1156,7 +1175,7 @@ func (c *protocolClient) postStopped(ctx context.Context, asgn assignmentJSON, r
 	}
 	notify, cancel := context.WithTimeout(ctx, stoppedNotifyTimeout)
 	defer cancel()
-	body, err := json.Marshal(stoppedJSON{ProtocolVersion: 1, Reason: reason})
+	body, err := json.Marshal(stoppedJSON{ProtocolVersion: protocolVersion, Reason: reason})
 	if err != nil {
 		return err
 	}
@@ -1285,6 +1304,14 @@ func (c *protocolClient) do(ctx context.Context, client *http.Client, method, ra
 		return nil, errors.New("response too large")
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		if (method == http.MethodPost || method == http.MethodDelete) && len(payload) > 0 {
+			var reply struct {
+				ProtocolVersion int `json:"protocol_version"`
+			}
+			if err := json.Unmarshal(payload, &reply); err != nil || reply.ProtocolVersion != protocolVersion {
+				return nil, errors.New("incompatible protocol response")
+			}
+		}
 		return payload, nil
 	}
 	code := wireCode(payload)

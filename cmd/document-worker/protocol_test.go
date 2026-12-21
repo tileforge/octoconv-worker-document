@@ -392,6 +392,7 @@ func runRenderAssignment(t *testing.T, src []byte, from, to string) (int, map[st
 	c.sessionToken = "token"
 	href := c.core.String() + "/objects/render"
 	asgn := assignmentJSON{
+		CapabilityID: "octoconv." + c.operation + ".document", CapabilityVersion: 1,
 		AttemptID:       "render-" + from,
 		AttemptToken:    "attempt-token",
 		AttemptDeadline: time.Now().Add(30 * time.Minute).Format(time.RFC3339Nano),
@@ -522,7 +523,7 @@ func protocolTestClient(t *testing.T, handler http.Handler, trip *deadlineTrip) 
 func TestHelloRequestHasDeadline(t *testing.T) {
 	trip := &deadlineTrip{}
 	c := protocolTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"session_id":"sess","session_token":"token","lease_seconds":30,"pull_wait_seconds":0,"heartbeat_interval_seconds":10}`)
+		_, _ = io.WriteString(w, `{"protocol_version":2,"session_id":"sess","session_token":"token","lease_seconds":30,"pull_wait_seconds":0,"heartbeat_interval_seconds":10}`)
 	}), trip)
 	if _, err := c.hello(context.Background()); err != nil {
 		t.Fatal(err)
@@ -582,7 +583,8 @@ func TestFailedRenewRetriesBeforeExpiry(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		raw, err := json.Marshal(map[string]string{
+		raw, err := json.Marshal(map[string]any{
+			"protocol_version": 2,
 			"lease_expires_at": time.Now().Add(time.Hour).Format(time.RFC3339Nano),
 		})
 		if err != nil {
@@ -713,6 +715,7 @@ func TestHeartbeatSessionClosedStopsTheAttempt(t *testing.T) {
 	later := time.Now().Add(time.Hour).Format(time.RFC3339Nano)
 	href := c.core.String() + "/objects/docx"
 	asgn := assignmentJSON{
+		CapabilityID: "octoconv." + c.operation + ".document", CapabilityVersion: 1,
 		AttemptID:       "attempt",
 		AttemptToken:    "attempt-token",
 		AttemptDeadline: later,
@@ -729,7 +732,7 @@ func TestHeartbeatSessionClosedStopsTheAttempt(t *testing.T) {
 		case <-ctx.Done():
 			return
 		}
-		_ = c.postHeartbeat(ctx, []byte(`{"protocol_version":1}`))
+		_ = c.postHeartbeat(ctx, protocolOnlyBody())
 	}()
 	err := c.runAssignment(ctx, asgn, controlJSON{})
 	if !errors.Is(err, errSessionClosed) {
@@ -780,7 +783,7 @@ func TestHeartbeatErrorLeavesTheAttemptRunning(t *testing.T) {
 		cancel: cancel,
 		flag:   &flag,
 	})
-	if err := c.postHeartbeat(context.Background(), []byte(`{"protocol_version":1}`)); err != nil {
+	if err := c.postHeartbeat(context.Background(), protocolOnlyBody()); err != nil {
 		t.Fatal(err)
 	}
 	if c.sessionFailure() != nil || attempt.Err() != nil || flag.outcome() != "" {
@@ -858,6 +861,7 @@ func TestTwelvePairsPostAnAcceptedComplete(t *testing.T) {
 		}
 		href := c.core.String() + "/objects/" + pair.From + "-" + pair.To
 		asgn := assignmentJSON{
+			CapabilityID: "octoconv." + c.operation + ".document", CapabilityVersion: 1,
 			AttemptID:       pair.From + "-" + pair.To,
 			AttemptToken:    "attempt-token",
 			AttemptDeadline: time.Now().Add(30 * time.Minute).Format(time.RFC3339Nano),
@@ -906,7 +910,7 @@ func acceptDocumentComplete(raw []byte, puts map[string]putBody) error {
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		return os.ErrInvalid
 	}
-	if body.ProtocolVersion != 1 || len(body.Artifacts) != 1 {
+	if body.ProtocolVersion != 2 || len(body.Artifacts) != 1 {
 		return os.ErrInvalid
 	}
 	art := body.Artifacts[0]
@@ -958,6 +962,7 @@ func TestAttemptDeadlineStopsStalledDownload(t *testing.T) {
 	c.engineLimit = time.Minute
 	href := c.core.String() + "/objects"
 	asgn := assignmentJSON{
+		CapabilityID: "octoconv." + c.operation + ".document", CapabilityVersion: 1,
 		AttemptID:       "attempt",
 		AttemptToken:    "tok",
 		AttemptDeadline: time.Now().Add(200 * time.Millisecond).Format(time.RFC3339Nano),

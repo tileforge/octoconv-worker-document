@@ -1,4 +1,4 @@
-// Command document-worker runs one approved document capability over Worker Protocol v1.
+// Command document-worker runs one approved document capability over Worker Protocol v2.
 package main
 
 import (
