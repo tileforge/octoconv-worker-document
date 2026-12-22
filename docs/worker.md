@@ -93,3 +93,12 @@ Use the returned `job_id` to [check the job](https://github.com/tileforge/octoco
 
 The worker writes a PDF to the assigned output URL and reports its size,
 content type and SHA-256 digest. The process never receives storage credentials.
+
+## Automatic previews
+
+With a compatible Core, include a multipart field named `preview` when
+submitting a conversion. For example, `{"enabled":true,"sizes":[128,512,1280],"format":"webp"}`
+requests three square stills from the original input. The feature is off
+by default. The conversion worker uses its local renderer and the same
+job directory. No separate render profile is required for these files.
+Read `outputs` by role. Missing previews do not replace the primary result.
