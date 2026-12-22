@@ -59,8 +59,10 @@ in `deploy/standalone/.env`. Run `docker compose up -d --build` from that
 directory. This enables Office conversions over Worker Protocol v2.
 
 The [render manifest](schema/manifest-document-render.json) describes six
-Office-to-PNG pairs. On Core versions with the `document-render` profile,
-enable it separately from `document` and submit `operation=render` with
+Office-to-PNG pairs. Use a checkout that includes the
+[Standalone preview profiles](https://github.com/tileforge/octoconv/blob/e73325bf99b91a1299435069bf6a5ced7a6eb4cb/deploy/standalone/README.md#enable-png-previews)
+from [Core #164](https://github.com/tileforge/octoconv/pull/164).
+Enable `document-render` separately from `document` and submit `operation=render` with
 `target=png`. Omit conversion options. See [worker setup](docs/worker.md)
 for the separate identities.
 
