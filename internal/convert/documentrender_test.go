@@ -136,7 +136,7 @@ func TestDocumentRenderDocx(t *testing.T) {
 		if err := os.WriteFile(base+"-03.png", []byte("not a png"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		img, err := squareFromPageFiles(dir, base, 64)
+		img, err := squareFromPageFiles(t.Context(), dir, base, 64)
 		if err != nil {
 			t.Fatal(err)
 		}
