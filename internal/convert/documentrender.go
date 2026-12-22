@@ -165,14 +165,14 @@ func rasterSquare(ctx context.Context, pdfPath, workDir string, edge int) (image
 		return nil, fmt.Errorf("document render: mkdir engine tmp: %w", err)
 	}
 	base := filepath.Join(workDir, "page")
-	err := runCommand(ctx, workDir, tmpDir, "pdftoppm", "-png", "-scale-to", strconv.Itoa(edge), pdfPath, base)
+	err := runCommand(ctx, workDir, tmpDir, "pdftoppm", previewPageArgs(ctx, "-png", "-scale-to", strconv.Itoa(edge), pdfPath, base)...)
 	if err != nil {
 		return nil, fmt.Errorf("document render: %w", err)
 	}
-	return squareFromPageFiles(workDir, base, edge)
+	return squareFromPageFiles(ctx, workDir, base, edge)
 }
 
-func squareFromPageFiles(workDir, base string, edge int) (image.Image, error) {
+func squareFromPageFiles(ctx context.Context, workDir, base string, edge int) (image.Image, error) {
 	paths, err := rasterPagePaths(workDir, base)
 	if err != nil {
 		return nil, err
@@ -181,6 +181,9 @@ func squareFromPageFiles(workDir, base string, edge int) (image.Image, error) {
 		return nil, fmt.Errorf("document render: pdftoppm wrote no page")
 	}
 	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		img, err := decodePage(path)
 		if err != nil {
 			return nil, err
