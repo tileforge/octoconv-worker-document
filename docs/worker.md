@@ -26,12 +26,17 @@ to restrict container egress. The parent still needs Core and storage.
 
 Have the operator register `octoconv.convert.document` version 1 using the
 [conversion manifest](../schema/manifest-document-convert.json).
-Keep the manifest bytes unchanged. The current Core accepts this manifest
-for conversion and excludes the separate render pairs from its registry.
+Keep the manifest bytes unchanged.
 Standalone installations that support the `document` profile provision the
 identity automatically. For remote enrollment select `document` and use
 `--type document` in the [enrollment guide](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/REMOTE.md).
 Use `remote DOCUMENT /usr/local/bin/document-worker` as launcher arguments.
+
+For previews, use the [render manifest](../schema/manifest-document-render.json)
+and a separate `document-render` identity. On supporting Standalone versions
+add `document-render` to `COMPOSE_PROFILES` or enroll that role remotely.
+The binary and environment prefix are the same. Check `operations.render.document`
+in `GET /v1/formats` before requesting a PNG. The preview is 1280 × 1280 pixels.
 
 ## Manual configuration
 

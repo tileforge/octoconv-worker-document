@@ -59,8 +59,10 @@ in `deploy/standalone/.env`. Run `docker compose up -d --build` from that
 directory. This enables Office conversions over Worker Protocol v2.
 
 The [render manifest](schema/manifest-document-render.json) describes six
-Office-to-PNG pairs. The current Core registry rejects this manifest.
-See [worker setup](docs/worker.md) for the supported conversion path.
+Office-to-PNG pairs. On Core versions with the `document-render` profile,
+enable it separately from `document` and submit `operation=render` with
+`target=png`. Omit conversion options. See [worker setup](docs/worker.md)
+for the separate identities.
 
 ## Optional resource metrics
 
