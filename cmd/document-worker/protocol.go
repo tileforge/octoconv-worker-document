@@ -102,7 +102,7 @@ func manifestOperation(manifest []byte) (string, error) {
 		return "", errors.New("document protocol manifest")
 	}
 	switch legacy.Operation {
-	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF:
+	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF, templateOp:
 	default:
 		return "", errors.New("document protocol manifest")
 	}
@@ -752,7 +752,9 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		defer previews.cleanup()
 	}
 	var produced []byte
-	if c.operation == convert.OperationPDF {
+	if c.operation == templateOp {
+		produced, err = c.fillTemplate(attemptCtx, asgn, src)
+	} else if c.operation == convert.OperationPDF {
 		produced, err = c.pdfTools(attemptCtx, asgn, src)
 	} else {
 		produced, err = c.convert(attemptCtx, in.Format, out.Format, src, deadline, asgn.Limits.MaxOutputBytes, &previews)

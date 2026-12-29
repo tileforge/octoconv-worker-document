@@ -1,7 +1,11 @@
 github.com/HugoSmits86/nativewebp v1.3.0 h1:n1egtEzSV4KwFtealr7dzdYq1wI/uj/bOQ/QcTcIyVE=
 github.com/HugoSmits86/nativewebp v1.3.0/go.mod h1:YNQuWenlVmSUUASVNhTDwf4d7FwYQGbGhklC8p72Vr8=
+github.com/beevik/etree v1.8.1 h1:MchsAnqPGCGsfQezhwcouHPlAHlcAOqWpyCVZoyWfjU=
+github.com/beevik/etree v1.8.1/go.mod h1:bh4zJxiIr62SOf9pRzN7UUYaEDa9HEKafK25+sLc0Gc=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e h1:MRM5ITcdelLK2j1vwZ3Je0FKVCfqOLp5zO6trqMLYs0=
+github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e/go.mod h1:XV66xRDqSt+GTGFMVlhk3ULuV0y9ZmzeVGR4mloJI3M=
 github.com/tileforge/octoconv/workerpreview v0.0.0-20261222163742-7b5e7271fe43 h1:VpYkvqbXjIuy1xAiulNXckxZglx/liw46q2w3lnCKUY=
 github.com/tileforge/octoconv/workerpreview v0.0.0-20261222163742-7b5e7271fe43/go.mod h1:qup4dTo4hsY1n2GYJcenwXYmSf14FMufugwRF1w+D3s=
 github.com/tileforge/octoconv/workertelemetry v0.0.0-20261222050813-dfe8c86d5aa6 h1:aKmQl8WxqTa1WdbgmvGYIXs4l2df2ofZwZQRoN3f4Oo=
