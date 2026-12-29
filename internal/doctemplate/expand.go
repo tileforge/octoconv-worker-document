@@ -42,6 +42,15 @@ func marker(text string) (string, bool) {
 
 type branch struct{ parent, condition, alternate bool }
 
+func containsDrawing(e *etree.Element) bool {
+	for _, child := range e.ChildElements() {
+		if word(child, "p") || word(child, "drawing") || word(child, "pict") || containsDrawing(child) {
+			return true
+		}
+	}
+	return false
+}
+
 // A block starts and ends with dedicated sibling paragraphs. Skipped
 // sections are never evaluated, so optional fields may be absent.
 func (j *job) expand(parent *etree.Element, s scope, part string) error {
@@ -54,6 +63,11 @@ func (j *job) expand(parent *etree.Element, s scope, part string) error {
 		paragraph := word(e, "p")
 		if paragraph {
 			text, _ := textOf(e)
+			// Text boxes have their own paragraph scope. Never consume a
+			// surrounding drawing as if it were a standalone control tag.
+			if strings.Contains(text, "{{") && containsDrawing(e) {
+				return errTag
+			}
 			expr, _ := marker(text)
 			switch {
 			case strings.HasPrefix(expr, "#if "):
@@ -153,6 +167,7 @@ func (j *job) rows(row *etree.Element, s scope, part, name string) error {
 		}
 		next := row.Copy()
 		parent.InsertChild(row, next)
+		j.reidentify(next)
 		if err := j.expand(next, scope{root: s.root, row: fields}, part); err != nil {
 			return err
 		}

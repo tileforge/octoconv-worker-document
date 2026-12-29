@@ -20,8 +20,8 @@ func buildDoc(t *testing.T, body string, extras map[string]string) []byte {
 	z := zip.NewWriter(&b)
 	parts := map[string]string{
 		"word/document.xml":   `<w:document xmlns:w="` + wordNS + `"><w:body>` + body + `</w:body></w:document>`,
-		"[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
-		"_rels/.rels":         `<Relationships xmlns="` + packageRel + `"/>`,
+		"[Content_Types].xml": `<Types xmlns="` + contentNS + `"><Override PartName="/word/document.xml" ContentType="` + mainType + `"/></Types>`,
+		"_rels/.rels":         `<Relationships xmlns="` + packageRel + `"><Relationship Id="rId1" Type="` + officeRel + `/officeDocument" Target="word/document.xml"/></Relationships>`,
 	}
 	for k, v := range extras {
 		parts[k] = v
@@ -161,7 +161,7 @@ func TestPicturePartNamespaces(t *testing.T) {
 	t.Parallel()
 	const contentTypes = "http://schemas.openxmlformats.org/package/2006/content-types"
 	doc := buildDoc(t, p("{{qr id}}"), map[string]string{
-		"[Content_Types].xml":          `<ct:Types xmlns:ct="` + contentTypes + `"/>`,
+		"[Content_Types].xml":          `<ct:Types xmlns:ct="` + contentTypes + `"><ct:Override PartName="/word/document.xml" ContentType="` + mainType + `"/></ct:Types>`,
 		"word/_rels/document.xml.rels": `<rel:Relationships xmlns:rel="` + packageRel + `"/>`,
 	})
 	out, err := Render(t.Context(), doc, []byte(`{"id":"test"}`), nil)
@@ -177,7 +177,7 @@ func TestPicturePartNamespaces(t *testing.T) {
 		if err = xml.ReadFromString(parts[file]); err != nil {
 			t.Fatal(err)
 		}
-		if got := xml.Root().ChildElements()[0].NamespaceURI(); got != ns {
+		if got := xml.Root().ChildElements()[len(xml.Root().ChildElements())-1].NamespaceURI(); got != ns {
 			t.Fatalf("%s namespace %q", file, got)
 		}
 	}

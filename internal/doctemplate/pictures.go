@@ -62,7 +62,7 @@ func (j *job) picture(nodes []*etree.Element, s scope, part string, cmd []string
 		return err
 	}
 	xml := etree.NewDocument()
-	if err := xml.ReadFromString(fmt.Sprintf(drawing, cx, cy, j.serial+100000, id)); err != nil {
+	if err := xml.ReadFromString(fmt.Sprintf(drawing, cx, cy, j.drawingID(), id)); err != nil {
 		return err
 	}
 	run := nodes[0].Parent()

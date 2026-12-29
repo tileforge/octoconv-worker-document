@@ -19,6 +19,8 @@ const wordNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 var errPackage = errors.New("invalid or unsupported DOCX package")
 
 type job struct {
+	reserved                           map[uint32]bool
+	lastID                             uint32
 	ctx                                context.Context
 	files                              map[string][]byte
 	images                             map[string][]byte
@@ -31,7 +33,7 @@ func Render(ctx context.Context, docx, data []byte, images map[string][]byte) ([
 	if err != nil {
 		return nil, err
 	}
-	j := job{ctx: ctx, files: map[string][]byte{}, images: images, media: map[string]string{}, nodes: 120000, textLeft: 4 << 20, mediaLeft: 32 << 20}
+	j := job{ctx: ctx, reserved: map[uint32]bool{}, files: map[string][]byte{}, images: images, media: map[string]string{}, nodes: 120000, textLeft: 4 << 20, mediaLeft: 32 << 20}
 	if err := j.open(docx); err != nil {
 		return nil, err
 	}
@@ -43,7 +45,7 @@ func Render(ctx context.Context, docx, data []byte, images map[string][]byte) ([
 		if err := doc.ReadFromBytes(j.files[name]); err != nil || doc.Root() == nil {
 			return nil, errPackage
 		}
-		if doc.Root().NamespaceURI() != wordNS {
+		if doc.Root().NamespaceURI() != wordNS || (name == "word/document.xml" && doc.Root().Tag != "document") {
 			return nil, errPackage
 		}
 		if err = j.expand(doc.Root(), values, name); err != nil {
@@ -134,7 +136,7 @@ func (j *job) open(src []byte) error {
 			return errPackage
 		}
 		left -= len(data)
-		if strings.HasSuffix(name, ".xml") || strings.HasSuffix(name, ".rels") {
+		if xmlPart(name) {
 			xmlBudget -= len(data)
 			if xmlBudget < 0 {
 				return errLimit
@@ -150,7 +152,7 @@ func (j *job) open(src []byte) error {
 			return errPackage
 		}
 	}
-	return nil
+	return j.validatePackage()
 }
 
 // Keep parsing bounded before building or copying trees. External
@@ -158,7 +160,9 @@ func (j *job) open(src []byte) error {
 func (j *job) validateXML(data []byte) error {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	depth := 0
-	fieldInstruction := false
+	roots := 0
+	var field *strings.Builder
+	var complexField *strings.Builder
 	for {
 		tok, err := d.Token()
 		if err == io.EOF {
@@ -171,11 +175,44 @@ func (j *job) validateXML(data []byte) error {
 		case xml.Directive:
 			return errPackage
 		case xml.CharData:
-			if fieldInstruction && !passiveField(string(v)) {
+			if depth == 0 && len(bytes.TrimSpace(v)) > 0 {
 				return errPackage
 			}
+			if field != nil {
+				field.Write(v)
+			}
 		case xml.StartElement:
-			fieldInstruction = v.Name.Local == "instrText"
+			if field != nil {
+				return errPackage
+			}
+			if depth == 0 {
+				roots++
+			}
+			if err := j.reserveDrawing(v); err != nil {
+				return err
+			}
+			if v.Name.Local == "instrText" {
+				field = &strings.Builder{}
+			}
+			if v.Name.Local == "fldChar" {
+				for _, attr := range v.Attr {
+					if attr.Name.Local != "fldCharType" {
+						continue
+					}
+					switch attr.Value {
+					case "begin":
+						if complexField != nil {
+							return errPackage
+						}
+						complexField = &strings.Builder{}
+					case "separate", "end":
+						if complexField != nil && !passiveField(complexField.String()) {
+							return errPackage
+						}
+						complexField = nil
+					}
+				}
+			}
 			depth++
 			j.nodes--
 			if depth > 96 || j.nodes < 0 || len(v.Attr) > 128 {
@@ -198,9 +235,19 @@ func (j *job) validateXML(data []byte) error {
 				}
 			}
 		case xml.EndElement:
-			fieldInstruction = false
+			if field != nil {
+				if complexField != nil {
+					complexField.WriteString(field.String())
+				} else if !passiveField(field.String()) {
+					return errPackage
+				}
+				field = nil
+			}
 			depth--
 		}
+	}
+	if roots != 1 || complexField != nil {
+		return errPackage
 	}
 	return nil
 }
