@@ -42,9 +42,11 @@ func marker(text string) (string, bool) {
 
 type branch struct{ parent, condition, alternate bool }
 
-func containsDrawing(e *etree.Element) bool {
+func containsDrawing(e *etree.Element, block bool) bool {
 	for _, child := range e.ChildElements() {
-		if word(child, "p") || word(child, "drawing") || word(child, "pict") || containsDrawing(child) {
+		// A static logo can share a paragraph with a scalar field, but
+		// consuming an entire marker paragraph would silently discard it.
+		if word(child, "p") || (block && (word(child, "drawing") || word(child, "pict"))) || containsDrawing(child, block) {
 			return true
 		}
 	}
@@ -65,10 +67,11 @@ func (j *job) expand(parent *etree.Element, s scope, part string) error {
 			text, _ := textOf(e)
 			// Text boxes have their own paragraph scope. Never consume a
 			// surrounding drawing as if it were a standalone control tag.
-			if strings.Contains(text, "{{") && containsDrawing(e) {
+			expr, _ := marker(text)
+			block := strings.HasPrefix(expr, "#if ") || expr == "else" || expr == "/if"
+			if strings.Contains(text, "{{") && containsDrawing(e, block) {
 				return errTag
 			}
-			expr, _ := marker(text)
 			switch {
 			case strings.HasPrefix(expr, "#if "):
 				b := branch{parent: visible}
@@ -132,6 +135,14 @@ func (j *job) expand(parent *etree.Element, s scope, part string) error {
 	}
 	if len(stack) != 0 {
 		return errTag
+	}
+	if word(parent, "tc") {
+		// A false branch can remove the only content of a cell. Word
+		// requires a final paragraph even when that cell is empty.
+		children := parent.ChildElements()
+		if len(children) == 0 || !word(children[len(children)-1], "p") {
+			parent.CreateElement("p").Space = parent.Space
+		}
 	}
 	return nil
 }

@@ -2,6 +2,7 @@ package doctemplate
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -61,5 +62,21 @@ func TestExistingAndRepeatedDrawingIDs(t *testing.T) {
 			t.Fatalf("duplicate drawing %s", m[1])
 		}
 		ids[m[1]] = true
+	}
+}
+
+func TestKeepInlineLogoAndEmptyConditionalCell(t *testing.T) {
+	t.Parallel()
+	body := `<w:p><w:r><w:drawing/></w:r><w:r><w:t>{{name}}</w:t></w:r></w:p>` +
+		"<w:tbl><w:tr><w:tc>" + p("{{#if express}}") + p("Express") + p("{{/if}}") + "</w:tc></w:tr></w:tbl>"
+	doc, err := Render(t.Context(), buildDoc(t, body, nil), []byte(`{"name":"Example","express":false}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := files(t, doc)["word/document.xml"]
+	for _, want := range []string{"<w:drawing/>", "<w:t>Example</w:t>", "<w:tc><w:p/></w:tc>"} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("missing %s: %s", want, output)
+		}
 	}
 }
