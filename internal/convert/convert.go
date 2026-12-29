@@ -30,6 +30,8 @@ type Converter interface {
 // MIMEType is the content type the core stores for format.
 func MIMEType(format string) string {
 	switch NormalizeFormat(format) {
+	case "zip":
+		return "application/zip"
 	case "pdf":
 		return "application/pdf"
 	case "png":

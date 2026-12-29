@@ -77,7 +77,7 @@ func CheckCredential(path string) error {
 
 func run(name string, args []string) error {
 	switch name {
-	case "soffice", "pdftoppm":
+	case "soffice", "pdftoppm", "qpdf":
 	default:
 		return fmt.Errorf("unknown document engine")
 	}

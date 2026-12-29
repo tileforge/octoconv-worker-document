@@ -10,7 +10,7 @@ FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates libreoffice-writer libreoffice-impress libreoffice-calc \
-      poppler-utils fonts-dejavu-core fonts-liberation \
+      qpdf poppler-utils fonts-dejavu-core fonts-liberation \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/document-worker /usr/local/bin/document-worker
 USER nobody

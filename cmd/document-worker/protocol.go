@@ -101,7 +101,9 @@ func manifestOperation(manifest []byte) (string, error) {
 	if legacy.Engine != convert.EngineDocument {
 		return "", errors.New("document protocol manifest")
 	}
-	if legacy.Operation != convert.OperationConvert && legacy.Operation != convert.OperationRender {
+	switch legacy.Operation {
+	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF:
+	default:
 		return "", errors.New("document protocol manifest")
 	}
 	return legacy.Operation, nil
@@ -681,22 +683,22 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 	if asgn.CapabilityVersion != 1 || asgn.CapabilityID != "octoconv."+c.operation+".document" {
 		return c.fail(ctx, asgn, "engine_error", "capability")
 	}
-	// Neither document manifest supports options yet. A v2 assignment
-	// must not silently lose a requested export setting.
-	if len(asgn.Parameters) != 0 {
+	if c.operation != convert.OperationPDF && len(asgn.Parameters) > 0 {
 		var params map[string]json.RawMessage
 		if json.Unmarshal(asgn.Parameters, &params) != nil || params == nil || len(params) != 0 {
 			return c.fail(ctx, asgn, "engine_error", "parameters")
 		}
 	}
 	primary, ok := assignmentOutputs(asgn.Outputs)
-	if !oneLink(asgn.Inputs, "source") || !ok {
+	if !ok || !c.validInputs(asgn, primary.Format) {
 		return c.fail(ctx, asgn, "engine_error", "assignment")
 	}
 	in := asgn.Inputs[0]
 	out := primary
-	if _, err := requireHTTPS(in.Href); err != nil {
-		return err
+	for _, link := range asgn.Inputs {
+		if _, err := requireHTTPS(link.Href); err != nil {
+			return err
+		}
 	}
 	if _, err := requireHTTPS(out.Href); err != nil {
 		return err
@@ -749,7 +751,12 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		previews.work = workerpreview.New(asgn.Extensions["preview"])
 		defer previews.cleanup()
 	}
-	produced, err := c.convert(attemptCtx, in.Format, out.Format, src, deadline, asgn.Limits.MaxOutputBytes, &previews)
+	var produced []byte
+	if c.operation == convert.OperationPDF {
+		produced, err = c.pdfTools(attemptCtx, asgn, src)
+	} else {
+		produced, err = c.convert(attemptCtx, in.Format, out.Format, src, deadline, asgn.Limits.MaxOutputBytes, &previews)
+	}
 	if done, stopErr := c.alreadyStopped(ctx, &flag); done {
 		return stopErr
 	}
