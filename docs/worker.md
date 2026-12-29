@@ -5,7 +5,7 @@
 ## Isolation
 
 Use the [Debian 12 image](../Dockerfile) or provide the same Linux paths.
-Both `/usr/bin/soffice` and `/usr/bin/pdftoppm` are required for preflight.
+`/usr/bin/soffice`, `/usr/bin/pdftoppm` and `/usr/bin/qpdf` are required for preflight.
 The worker exits before HELLO when the kernel lacks Landlock ABI 3,
 a ruleset cannot be installed or the sample ODT fails to produce a
 nonblank preview. Run `document-worker --check-sandbox` to check a host.

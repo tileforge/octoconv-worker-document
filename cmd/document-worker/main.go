@@ -28,7 +28,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("document sandbox check: %v", err)
 	}
-	log.Print("document sandbox ready: LibreOffice and Poppler verified")
+	log.Print("document sandbox ready: LibreOffice, Poppler and qpdf verified")
 	if len(os.Args) == 2 && os.Args[1] == "--check-sandbox" {
 		return
 	}

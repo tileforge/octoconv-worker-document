@@ -64,13 +64,16 @@ func (t *tailBuffer) String() string {
 }
 
 func runCommand(ctx context.Context, job, scratch, name string, args ...string) error {
+	return runEngine(ctx, &tailBuffer{max: engineOutputLimit}, job, scratch, name, args...)
+}
+
+func runEngine(ctx context.Context, stdout *tailBuffer, job, scratch, name string, args ...string) error {
 	cmd, err := sandbox.Command(job, scratch, name, args...)
 	if err != nil {
 		return err
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = engineWaitDelay
-	stdout := &tailBuffer{max: engineOutputLimit}
 	stderr := &tailBuffer{max: engineOutputLimit}
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr

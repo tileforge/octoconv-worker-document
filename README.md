@@ -22,8 +22,27 @@ six Office formats to PDF or switch between Office and OpenDocument formats.
 | PPTX or ODP | PDF | PPTX ↔ ODP |
 
 The [conversion manifest](schema/manifest-document-convert.json) contains
-12 ordered pairs. Send no conversion options. This worker rejects a
-nonempty `parameters` object, including `pdf_profile`.
+12 ordered pairs. This conversion role rejects a nonempty `parameters`
+object, including `pdf_profile`.
+
+## PDF tools
+
+Use the separate [PDF manifest](schema/manifest-document-pdf.json) and the
+`document-pdf` profile with `operation=pdf`. qpdf runs inside the document
+sandbox. Page numbers start at 1.
+
+| Action | Files | Result | Options |
+|---|---|---|---|
+| `merge` | 2–32 PDFs | PDF in upload order | None |
+| `extract` | 1 PDF | One PDF | Required `pages` such as `1,3-5` |
+| `split` | 1 PDF | ZIP of individual PDFs | Optional `pages`, up to 200 outputs |
+| `rotate` | 1 PDF | PDF | Clockwise `angle` of 90, 180 or 270 and optional `pages` |
+
+Use ascending, nonoverlapping ranges. Each request is limited to 5,000
+source pages and 100 MiB of combined inputs, subject to lower Core limits.
+Page assembly copies the selected pages. Document-level bookmarks and
+interactive forms may be lost. Rewriting a PDF invalidates digital signatures.
+Keep the originals.
 
 ## Quick start
 

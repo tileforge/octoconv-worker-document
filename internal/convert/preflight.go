@@ -26,7 +26,7 @@ func CheckSandbox(ctx context.Context) error {
 	if err := probe.Close(); err != nil {
 		return err
 	}
-	for _, engine := range []string{"soffice", "pdftoppm"} {
+	for _, engine := range []string{"soffice", "pdftoppm", "qpdf"} {
 		if err := runCommand(ctx, dir, dir, engine, "--check-outside", probe.Name()); err != nil {
 			return err
 		}
