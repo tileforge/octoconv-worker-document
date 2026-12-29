@@ -156,3 +156,29 @@ func TestRejectedInputs(t *testing.T) {
 		t.Fatal("ignored cancellation")
 	}
 }
+
+func TestPicturePartNamespaces(t *testing.T) {
+	t.Parallel()
+	const contentTypes = "http://schemas.openxmlformats.org/package/2006/content-types"
+	doc := buildDoc(t, p("{{qr id}}"), map[string]string{
+		"[Content_Types].xml":          `<ct:Types xmlns:ct="` + contentTypes + `"/>`,
+		"word/_rels/document.xml.rels": `<rel:Relationships xmlns:rel="` + packageRel + `"/>`,
+	})
+	out, err := Render(t.Context(), doc, []byte(`{"id":"test"}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := files(t, out)
+	for file, ns := range map[string]string{
+		"[Content_Types].xml":          contentTypes,
+		"word/_rels/document.xml.rels": packageRel,
+	} {
+		xml := etree.NewDocument()
+		if err = xml.ReadFromString(parts[file]); err != nil {
+			t.Fatal(err)
+		}
+		if got := xml.Root().ChildElements()[0].NamespaceURI(); got != ns {
+			t.Fatalf("%s namespace %q", file, got)
+		}
+	}
+}

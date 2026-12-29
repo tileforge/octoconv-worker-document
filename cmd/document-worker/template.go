@@ -92,7 +92,7 @@ func (c *protocolClient) fillTemplate(ctx context.Context, a assignmentJSON, doc
 		return nil, err
 	}
 	if target == "docx" {
-		if int64(len(result)) > a.Limits.MaxOutputBytes {
+		if int64(len(result)) > outputLimit(a.Limits.MaxOutputBytes) {
 			return nil, errOutputTooLarge
 		}
 		return result, nil

@@ -32,3 +32,22 @@ func TestTemplateInputs(t *testing.T) {
 		t.Fatal("image must be optional")
 	}
 }
+
+func TestTemplateOutputLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name        string
+		limit, want int64
+	}{
+		{name: "absent", want: maxProtocolFileBytes},
+		{name: "negative", limit: -1, want: maxProtocolFileBytes},
+		{name: "configured", limit: 128, want: 128},
+		{name: "ceiling", limit: 1 << 30, want: maxProtocolFileBytes},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := outputLimit(tc.limit); got != tc.want {
+				t.Fatalf("limit %d", got)
+			}
+		})
+	}
+}

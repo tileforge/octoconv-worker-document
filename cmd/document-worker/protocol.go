@@ -886,16 +886,20 @@ func (c *protocolClient) convert(ctx context.Context, from, to string, src []byt
 	return primary, err
 }
 
+func outputLimit(maxOut int64) int64 {
+	if maxOut <= 0 {
+		return maxProtocolFileBytes
+	}
+	return min(maxOut, int64(maxProtocolFileBytes))
+}
+
 func readLimitedJobFile(path string, maxOut int64) ([]byte, error) {
 	f, _, err := convert.OpenJobFile(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	limit := int64(maxProtocolFileBytes)
-	if maxOut > 0 && maxOut < limit {
-		limit = maxOut
-	}
+	limit := outputLimit(maxOut)
 	payload, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, err

@@ -124,7 +124,11 @@ func (j *job) mediaPath(kind, value string) (string, error) {
 	if err := types.ReadFromBytes(j.files["[Content_Types].xml"]); err != nil || types.Root() == nil {
 		return "", errPackage
 	}
+	if types.Root().NamespaceURI() != "http://schemas.openxmlformats.org/package/2006/content-types" {
+		return "", errPackage
+	}
 	override := types.Root().CreateElement("Override")
+	override.Space = types.Root().Space
 	override.CreateAttr("PartName", "/word/"+name)
 	override.CreateAttr("ContentType", "image/png")
 	var err error
@@ -148,7 +152,11 @@ func (j *job) relate(part, media string) (string, error) {
 			return "", errPackage
 		}
 	}
+	if doc.Root().NamespaceURI() != packageRel {
+		return "", errPackage
+	}
 	rel := doc.Root().CreateElement("Relationship")
+	rel.Space = doc.Root().Space
 	rel.CreateAttr("Id", id)
 	rel.CreateAttr("Type", officeRel+"/image")
 	rel.CreateAttr("Target", media)
