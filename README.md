@@ -114,3 +114,41 @@ go build ./...
 go vet ./...
 go test ./...
 ```
+
+## Word templates
+
+Use the optional [document-template manifest](schema/manifest-document-template.json)
+with `operation=template`. Supply a DOCX, a JSON object, then any PNG or
+JPEG attachments in repeated `file` parts. Core sends the image basenames in
+`extensions.template.images`. The worker uses them only as lookup keys.
+
+| Template text | Result |
+|---|---|
+| `{{ customer.name }}` | A scalar from a nested JSON object |
+| `{{ date \| date }}` | ISO date or RFC 3339 timestamp as DD.MM.YYYY |
+| `{{ amount \| number:2 }}` | Number rounded to 2 decimal places (0–6 allowed) |
+| `{{ total \| currency:EUR }}` | Amount with two decimals and a three-letter currency code |
+| `{{ image part.photo 180 }}` | The attached image named by `part.photo`, 180 pixels wide |
+| `{{ qr number 96 }}` | A QR code for the string in `number` |
+
+Add `:en` to a formatter for English presentation. Supply totals and taxes
+as numeric data. The template language does not evaluate formulas or scripts.
+Put each image or QR tag in its own paragraph. Widths are optional, from 32 to
+600 pixels. The aspect ratio is preserved.
+
+Start the first cell of a data row with `{{#each items}}` and end the last
+cell with `{{/each}}`. Each object in the array generates one row. Use its
+field names directly or `{{ root.number }}` for a document field. An empty
+list removes the data row. Nested loops are unsupported.
+
+Use `{{#if delivery}}`, optionally `{{else}}`, and `{{/if}}` in separate
+paragraphs at the same level. The condition must be a boolean. Placeholders
+can span Word runs within a paragraph, including in headers and footers.
+
+For PDF the filled DOCX is passed to the same isolated LibreOffice exporter.
+Missing keys, invalid values, external relationships, macros, unsupported
+fields and unsafe packages fail the job. No template data is fetched from
+a filesystem path or URL supplied in the JSON. Use a macro-free DOCX with
+standard WordprocessingML namespaces. Keep the template under 32 MiB
+uncompressed including at most 6 MiB of XML. Each loop is limited to 1,000
+rows and generated text plus copied row markup to 4 MiB per document.

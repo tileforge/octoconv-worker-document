@@ -102,7 +102,7 @@ func manifestOperation(manifest []byte) (string, error) {
 		return "", errors.New("document protocol manifest")
 	}
 	switch legacy.Operation {
-	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF:
+	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF, templateOp:
 	default:
 		return "", errors.New("document protocol manifest")
 	}
@@ -752,7 +752,9 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		defer previews.cleanup()
 	}
 	var produced []byte
-	if c.operation == convert.OperationPDF {
+	if c.operation == templateOp {
+		produced, err = c.fillTemplate(attemptCtx, asgn, src)
+	} else if c.operation == convert.OperationPDF {
 		produced, err = c.pdfTools(attemptCtx, asgn, src)
 	} else {
 		produced, err = c.convert(attemptCtx, in.Format, out.Format, src, deadline, asgn.Limits.MaxOutputBytes, &previews)
@@ -884,16 +886,20 @@ func (c *protocolClient) convert(ctx context.Context, from, to string, src []byt
 	return primary, err
 }
 
+func outputLimit(maxOut int64) int64 {
+	if maxOut <= 0 {
+		return maxProtocolFileBytes
+	}
+	return min(maxOut, int64(maxProtocolFileBytes))
+}
+
 func readLimitedJobFile(path string, maxOut int64) ([]byte, error) {
 	f, _, err := convert.OpenJobFile(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	limit := int64(maxProtocolFileBytes)
-	if maxOut > 0 && maxOut < limit {
-		limit = maxOut
-	}
+	limit := outputLimit(maxOut)
 	payload, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, err

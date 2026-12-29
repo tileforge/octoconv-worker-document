@@ -3,7 +3,9 @@ module github.com/tileforge/octoconv-worker-document
 go 1.27.3
 
 require (
+	github.com/beevik/etree v1.8.1
 	github.com/google/uuid v1.6.0
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/tileforge/octoconv/workerpreview v0.0.0-20261222163742-7b5e7271fe43
 	github.com/tileforge/octoconv/workertelemetry v0.0.0-20261222050813-dfe8c86d5aa6
 	golang.org/x/sys v0.49.0

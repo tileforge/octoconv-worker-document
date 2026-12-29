@@ -13,6 +13,10 @@ import (
 )
 
 func (c *protocolClient) validInputs(a assignmentJSON, target string) bool {
+	if c.operation == templateOp {
+		_, ok := templateInputs(a, target)
+		return ok
+	}
 	if c.operation != convert.OperationPDF {
 		return oneLink(a.Inputs, "source")
 	}
