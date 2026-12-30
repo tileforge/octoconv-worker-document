@@ -166,6 +166,14 @@ func TestManifestOperation(t *testing.T) {
 	if err != nil || got != convert.OperationRender {
 		t.Fatalf("render operation %q %v", got, err)
 	}
+	optimizeRaw, err := os.ReadFile(filepath.Join("..", "..", "schema", "manifest-document-optimize.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = manifestOperation(optimizeRaw)
+	if err != nil || got != optimizeOp {
+		t.Fatalf("optimize operation %q %v", got, err)
+	}
 	for _, body := range []string{
 		`{"capabilities":[{"legacy":{"operation":"convert","engine":"cad"}}]}`,
 		`{"capabilities":[{"legacy":{"operation":"render","engine":"cad"}}]}`,
@@ -359,6 +367,11 @@ func TestDocumentRenderAssignment(t *testing.T) {
 
 func runRenderAssignment(t *testing.T, src []byte, from, to string) (int, map[string]putBody) {
 	t.Helper()
+	return runDocumentAssignment(t, src, from, to, convert.OperationRender, nil)
+}
+
+func runDocumentAssignment(t *testing.T, src []byte, from, to, op string, setup func(*protocolClient, *assignmentJSON)) (int, map[string]putBody) {
+	t.Helper()
 	var mu sync.Mutex
 	fails := 0
 	puts := map[string]putBody{}
@@ -386,20 +399,23 @@ func runRenderAssignment(t *testing.T, src []byte, from, to string) (int, map[st
 		}
 	}), nil)
 	c.fileHTTP = c.coreHTTP
-	c.operation = convert.OperationRender
+	c.operation = op
 	c.engineLimit = time.Minute
 	c.leaseSeconds = 30
 	c.sessionToken = "token"
-	href := c.core.String() + "/objects/render"
+	href := c.core.String() + "/objects/" + op
 	asgn := assignmentJSON{
 		CapabilityID: "octoconv." + c.operation + ".document", CapabilityVersion: 1,
-		AttemptID:       "render-" + from,
+		AttemptID:       op + "-" + from,
 		AttemptToken:    "attempt-token",
 		AttemptDeadline: time.Now().Add(30 * time.Minute).Format(time.RFC3339Nano),
 		LeaseExpiresAt:  time.Now().Add(time.Hour).Format(time.RFC3339Nano),
 		Limits:          limitsJSON{MaxOutputBytes: convert.MaxFileBytes},
 		Inputs:          []fileLinkJSON{{Role: "source", Ordinal: 0, Href: href, Format: from}},
 		Outputs:         []fileLinkJSON{{Role: "primary", Ordinal: 0, Href: href, Format: to}},
+	}
+	if setup != nil {
+		setup(c, &asgn)
 	}
 	if err := c.runAssignment(context.Background(), asgn, controlJSON{}); err != nil {
 		t.Fatal(err)

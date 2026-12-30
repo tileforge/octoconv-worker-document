@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"syscall"
 	"time"
 
@@ -67,7 +68,7 @@ func runCommand(ctx context.Context, job, scratch, name string, args ...string) 
 	return runEngine(ctx, &tailBuffer{max: engineOutputLimit}, job, scratch, name, args...)
 }
 
-func runEngine(ctx context.Context, stdout *tailBuffer, job, scratch, name string, args ...string) error {
+func runEngine(ctx context.Context, stdout io.Writer, job, scratch, name string, args ...string) error {
 	cmd, err := sandbox.Command(job, scratch, name, args...)
 	if err != nil {
 		return err

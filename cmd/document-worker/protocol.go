@@ -102,7 +102,7 @@ func manifestOperation(manifest []byte) (string, error) {
 		return "", errors.New("document protocol manifest")
 	}
 	switch legacy.Operation {
-	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF, templateOp:
+	case convert.OperationConvert, convert.OperationRender, convert.OperationPDF, templateOp, optimizeOp:
 	default:
 		return "", errors.New("document protocol manifest")
 	}
@@ -683,7 +683,14 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 	if asgn.CapabilityVersion != 1 || asgn.CapabilityID != "octoconv."+c.operation+".document" {
 		return c.fail(ctx, asgn, "engine_error", "capability")
 	}
-	if c.operation != convert.OperationPDF && len(asgn.Parameters) > 0 {
+	var lossy bool
+	if c.operation == optimizeOp {
+		var valid bool
+		lossy, valid = optimizeMode(asgn.Parameters)
+		if !valid {
+			return c.fail(ctx, asgn, "engine_error", "parameters")
+		}
+	} else if c.operation != convert.OperationPDF && len(asgn.Parameters) > 0 {
 		var params map[string]json.RawMessage
 		if json.Unmarshal(asgn.Parameters, &params) != nil || params == nil || len(params) != 0 {
 			return c.fail(ctx, asgn, "engine_error", "parameters")
@@ -756,6 +763,8 @@ func (c *protocolClient) runAssignment(ctx context.Context, asgn assignmentJSON,
 		produced, err = c.fillTemplate(attemptCtx, asgn, src)
 	} else if c.operation == convert.OperationPDF {
 		produced, err = c.pdfTools(attemptCtx, asgn, src)
+	} else if c.operation == optimizeOp {
+		produced, err = c.optimizePDF(attemptCtx, src, lossy, asgn.Limits.MaxOutputBytes)
 	} else {
 		produced, err = c.convert(attemptCtx, in.Format, out.Format, src, deadline, asgn.Limits.MaxOutputBytes, &previews)
 	}

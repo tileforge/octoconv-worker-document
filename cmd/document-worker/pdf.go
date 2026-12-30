@@ -13,6 +13,9 @@ import (
 )
 
 func (c *protocolClient) validInputs(a assignmentJSON, target string) bool {
+	if c.operation == optimizeOp {
+		return target == "pdf" && oneLink(a.Inputs, "source") && a.Inputs[0].Format == "pdf"
+	}
 	if c.operation == templateOp {
 		_, ok := templateInputs(a, target)
 		return ok
