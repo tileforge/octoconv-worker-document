@@ -58,8 +58,9 @@ func TestOptimizeRejectedAssignments(t *testing.T) {
 	encrypted := pdfProbe(t, "qpdf", "--encrypt", "", "test-owner", "256", "--", in, "-")
 	locked := pdfProbe(t, "qpdf", "--encrypt", "test-user", "test-owner", "256", "--", in, "-")
 	for name, data := range map[string][]byte{
-		"signed": signed, "encrypted": encrypted, "locked": locked, "broken": []byte("%PDF-1.5\ninvalid"),
-		"limit": src, "timeout": src, "quality": src, "duplicate": src,
+		"signed": signed, "escaped": optimizationFixture(true), "encrypted": encrypted, "locked": locked,
+		"broken": []byte("%PDF-1.5\ninvalid"),
+		"limit":  src, "timeout": src, "quality": src, "duplicate": src,
 	} {
 		t.Run(name, func(t *testing.T) {
 			fails, puts := runDocumentAssignment(t, data, "pdf", "pdf", optimizeOp, func(c *protocolClient, a *assignmentJSON) {

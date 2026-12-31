@@ -8,20 +8,6 @@ import (
 	"testing"
 )
 
-func TestPDFProtectionAcrossWrites(t *testing.T) {
-	for _, marker := range []string{`"/ByteRange"`, `"/DocMDP"`, `"/DocTimeStamp"`, `"/Type": "/Sig"`} {
-		raw := []byte(`"encrypted": false, ` + marker)
-		for i := range raw {
-			var p pdfProtection
-			p.Write(raw[:i])
-			p.Write(raw[i:])
-			if !p.unencrypted || !p.signed {
-				t.Fatalf("missed %s at %d", marker, i)
-			}
-		}
-	}
-}
-
 func TestOptimizeEarlyFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

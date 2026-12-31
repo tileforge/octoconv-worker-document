@@ -1,9 +1,9 @@
 package convert
 
 import (
-	"bytes"
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,13 +14,8 @@ func checkPDF(ctx context.Context, path string) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	var protection pdfProtection
-	if err := runEngine(ctx, &protection, dir, dir, "qpdf", "--json=2", "--json-key=encrypt",
-		"--json-key=qpdf", "--json-stream-data=none", path); err != nil {
+	if err := inspectPDF(ctx, dir, path); err != nil {
 		return 0, err
-	}
-	if !protection.unencrypted || protection.signed {
-		return 0, errors.New("protected PDF")
 	}
 	if err := runCommand(ctx, dir, dir, "qpdf", "--check", path); err != nil {
 		return 0, err
@@ -36,24 +31,20 @@ func checkPDF(ctx context.Context, path string) (int, error) {
 	return n, nil
 }
 
-// qpdf decodes PDF names and compressed object dictionaries. Inspect its
-// normalized output without retaining document metadata or image streams.
-type pdfProtection struct {
-	tail                []byte
-	unencrypted, signed bool
-}
-
-func (p *pdfProtection) Write(chunk []byte) (int, error) {
-	data := append(p.tail, chunk...)
-	if bytes.Contains(data, []byte(`"encrypted": false`)) {
-		p.unencrypted = true
-	}
-	for _, marker := range []string{`"/ByteRange"`, `"/DocMDP"`, `"/DocTimeStamp"`, `"/Type": "/Sig"`} {
-		if bytes.Contains(data, []byte(marker)) {
-			p.signed = true
-		}
-	}
-	// Retain enough overlap for any marker split across pipe writes.
-	p.tail = append(data[:0], data[max(0, len(data)-32):]...)
-	return len(chunk), nil
+// Inspect qpdf's decoded dictionaries while it writes them. Closing the
+// reader and canceling the helper stops the producer on an early rejection.
+func inspectPDF(ctx context.Context, dir, path string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	r, w := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := runEngine(ctx, w, dir, dir, "qpdf", "--json=2", "--json-key=encrypt",
+			"--json-key=qpdf", "--json-stream-data=none", path)
+		w.CloseWithError(err)
+		done <- err
+	}()
+	err := checkProtection(ctx, r)
+	r.Close()
+	cancel()
+	return errors.Join(err, <-done)
 }

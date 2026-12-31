@@ -13,15 +13,16 @@ import (
 )
 
 // Two pages share a synthetic RGB image, vector path and searchable text.
-// The optional signature dictionary uses an escaped PDF name.
+// The font's resource name resembles a signature key but is legal in an
+// unsigned PDF. The optional signature dictionary uses escaped PDF names.
 func optimizationFixture(signed bool) []byte {
 	pixels := make([]byte, 320*320*3)
 	gen := rand.New(rand.NewPCG(1, 2))
 	for i := range pixels {
 		pixels[i] = byte(gen.Uint32())
 	}
-	content := "q 180 0 0 180 10 10 cm /I Do Q\n0 1 0 rg 10 195 70 5 re f\nBT /F 18 Tf 10 230 Td (Searchable) Tj ET\n"
-	page := "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 210 260] /Resources << /Font << /F 5 0 R >> /XObject << /I 6 0 R >> >> /Contents 7 0 R >>"
+	content := "q 180 0 0 180 10 10 cm /I Do Q\n0 1 0 rg 10 195 70 5 re f\nBT /ByteRange 18 Tf 10 230 Td (Searchable) Tj ET\n"
+	page := "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 210 260] /Resources << /Font << /ByteRange 5 0 R >> /XObject << /I 6 0 R >> >> /Contents 7 0 R >>"
 	catalog := "<< /Type /Catalog /Pages 2 0 R "
 	if signed {
 		catalog += "/AcroForm << /Fields [8 0 R] >>"
