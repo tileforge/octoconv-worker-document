@@ -44,6 +44,19 @@ Page assembly copies the selected pages. Document-level bookmarks and
 interactive forms may be lost. Rewriting a PDF invalidates digital signatures.
 Keep the originals.
 
+## PDF optimization
+
+Enable the separate `document-optimize` profile with the
+[optimization manifest](schema/manifest-document-optimize.json).
+Submit one PDF with `operation=optimize` and `target=pdf`. The default
+`mode=lossless` compresses PDF streams and structure. Explicit `mode=lossy`
+also allows qpdf to recompress eligible embedded images as JPEG.
+Neither mode accepts a quality setting.
+
+The worker rejects signed and encrypted documents. It checks both PDFs
+and compares page counts. If the valid rewrite saves no bytes, you get
+the original file unchanged. The same 100 MiB and 5,000-page limits apply.
+
 ## Quick start
 
 Verify the manifest, session messages and completion reports for all

@@ -75,14 +75,14 @@ func (j PDFJob) run(ctx context.Context, args ...string) error {
 	return runCommand(ctx, dir, dir, "qpdf", args...)
 }
 
-type limitedZIP struct {
+type limitedPDFFile struct {
 	file *os.File
 	left int64
 }
 
-func (w *limitedZIP) Write(p []byte) (int, error) {
+func (w *limitedPDFFile) Write(p []byte) (int, error) {
 	if int64(len(p)) > w.left {
-		return 0, errors.New("PDF archive exceeds output limit")
+		return 0, errors.New("PDF artifact exceeds output limit")
 	}
 	n, err := w.file.Write(p)
 	w.left -= int64(n)
@@ -97,7 +97,7 @@ func (j PDFJob) split(ctx context.Context, pages []int) error {
 		return err
 	}
 	defer out.Close()
-	zipOut := zip.NewWriter(&limitedZIP{file: out, left: j.MaxBytes})
+	zipOut := zip.NewWriter(&limitedPDFFile{file: out, left: j.MaxBytes})
 	tmp := filepath.Join(filepath.Dir(j.Output), "page.pdf")
 	for _, num := range pages {
 		if err := j.run(ctx, "--empty", "--pages", j.Sources[0], strconv.Itoa(num), "--", tmp); err != nil {

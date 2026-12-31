@@ -11,8 +11,7 @@ import (
 	"testing"
 )
 
-func TestPDFSandbox(t *testing.T) {
-	dir := t.TempDir()
+func onePagePDF() []byte {
 	var pdf strings.Builder
 	pdf.WriteString("%PDF-1.4\n")
 	offsets := []int{}
@@ -30,8 +29,13 @@ func TestPDFSandbox(t *testing.T) {
 		fmt.Fprintf(&pdf, "%010d 00000 n \n", n)
 	}
 	fmt.Fprintf(&pdf, "trailer\n<< /Root 1 0 R /Size 4 >>\nstartxref\n%d\n%%%%EOF\n", offset)
+	return []byte(pdf.String())
+}
+
+func TestPDFSandbox(t *testing.T) {
+	dir := t.TempDir()
 	src := filepath.Join(dir, "a.pdf")
-	if err := os.WriteFile(src, []byte(pdf.String()), 0600); err != nil {
+	if err := os.WriteFile(src, onePagePDF(), 0600); err != nil {
 		t.Fatal(err)
 	}
 	job := PDFJob{Sources: []string{src, src}, Output: filepath.Join(dir, "merged.pdf"), Options: PDFOptions{Action: "merge"}, MaxBytes: 1 << 20}

@@ -18,7 +18,7 @@ func TestPDFArchiveBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	dst := zip.NewWriter(&limitedZIP{file: f, left: 10})
+	dst := zip.NewWriter(&limitedPDFFile{file: f, left: 10})
 	if err = addPage(dst, path, 11); err == nil {
 		err = dst.Close()
 	}
