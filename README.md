@@ -1,7 +1,7 @@
 # 🐙 OctoConv Document Worker
 
-Convert spreadsheets, slides and text documents with LibreOffice. Export any of
-six Office formats to PDF or switch between Office and OpenDocument formats.
+Export spreadsheets, slides and text documents to PDF with LibreOffice.
+You can also convert editable files, fill Word templates and work with PDF pages.
 
 <p align="center">
   <picture>
@@ -11,7 +11,48 @@ six Office formats to PDF or switch between Office and OpenDocument formats.
   </picture>
 </p>
 
-[Quick start](#quick-start) · [Formats](#formats) · [Worker setup](docs/worker.md) · [Conversion manifest](schema/manifest-document-convert.json)
+[Quick start](#quick-start) · [Formats](#formats) · [PDF tools](#pdf-tools) · [Compression](#pdf-optimization) · [Templates](#word-templates) ·
+[Worker setup](docs/worker.md) · [Manifest](schema/manifest-document-convert.json)
+
+## Quick start
+
+**Run the worker** on a Linux host or VM with Landlock ABI 3 or newer.
+From the root of a fresh [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, run
+
+```sh
+./octoconv install --profiles document
+```
+
+For an existing installation, add `document` to `COMPOSE_PROFILES` in
+`deploy/standalone/.env`. Keep the existing profiles and settings, then run
+`docker compose up -d --build` from `deploy/standalone`.
+
+**Export a workbook to PDF.** Run this example from the Core checkout root.
+Use Bash, curl and a [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+
+```bash
+API=http://127.0.0.1:8090
+read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  -F operation=convert -F target=pdf \
+  -F file=@internal/e2e/testdata/sample.xlsx
+```
+
+Enter the `job_id` from the response to [check the job](https://github.com/tileforge/octoconv/blob/main/docs/API.md).
+
+```bash
+read -r -p 'Job ID ' JOB_ID
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs/$JOB_ID" -H @-
+```
+
+Repeat the status request while the job is `queued` or `active`. If it
+fails, check `error_code`. When it is `done`, open `download_url` with the
+[installation CA](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+Keep the signed link private and send the API key only to Core.
+
+**Expected result** — A PDF showing the workbook's `name` and `value` columns.
 
 ## Formats
 
@@ -29,7 +70,9 @@ object, including `pdf_profile`.
 
 Use the separate [PDF manifest](schema/manifest-document-pdf.json) and the
 `document-pdf` profile with `operation=pdf`. qpdf runs inside the document
-sandbox. Page numbers start at 1.
+sandbox. Page numbers start at 1. Set `opts.action` to the action below.
+Choose `target=zip` for `split` and `target=pdf` for the other actions.
+See [multipart examples](https://github.com/tileforge/octoconv/blob/main/docs/API.md#pdf-tools) for file order and option syntax.
 
 | Action | Files | Result | Options |
 |---|---|---|---|
@@ -57,17 +100,48 @@ The worker rejects signed and encrypted documents. It checks both PDFs
 and compares page counts. If the valid rewrite saves no bytes, you get
 the original file unchanged. The same 100 MiB and 5,000-page limits apply.
 
-## Quick start
+## Word templates
 
-Verify the manifest, session messages and completion reports for all
-12 conversions with Go 1.27.3 or later. These tests use a local HTTPS
-server and a test converter. They require no Core installation.
+Use the optional [document-template manifest](schema/manifest-document-template.json)
+with the `document-template` profile and `operation=template`.
+Set `target=docx` or `target=pdf`. Supply a DOCX, a JSON object, then any PNG or
+JPEG attachments in repeated `file` parts. Core sends the image basenames in
+`extensions.template.images`. The worker uses them only as lookup keys.
 
-```bash
-go test ./internal/convert -run '^TestPairsMatchTheManifestAndFilters$' -v
-go test ./cmd/document-worker -v \
-  -run '^Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$'
-```
+Send up to 12 images with unique basenames. The [API](https://github.com/tileforge/octoconv/blob/main/docs/API.md#word-templates)
+accepts up to 2 MiB of JSON, 8 MiB per image and 50 MiB in total, subject
+to lower server limits.
+
+| Template text | Result |
+|---|---|
+| `{{ customer.name }}` | A scalar from a nested JSON object |
+| `{{ date \| date }}` | ISO date or RFC 3339 timestamp as DD.MM.YYYY |
+| `{{ amount \| number:2 }}` | Number rounded to 2 decimal places (0–6 allowed) |
+| `{{ total \| currency:EUR }}` | Amount with two decimals and a three-letter currency code |
+| `{{ image part.photo 180 }}` | The attached image named by `part.photo`, 180 pixels wide |
+| `{{ qr number 96 }}` | A QR code for the string in `number` |
+
+Add `:en` to a formatter for English presentation. Supply totals and taxes
+as numeric data. The template language does not evaluate formulas or scripts.
+Put each image or QR tag in its own paragraph. Widths are optional, from 32 to
+600 pixels. The aspect ratio is preserved.
+
+Start the first cell of a data row with `{{#each items}}` and end the last
+cell with `{{/each}}`. Each object in the array generates one row. Use its
+field names directly or `{{ root.number }}` for a document field. An empty
+list removes the data row. Nested loops are unsupported.
+
+Use `{{#if delivery}}`, optionally `{{else}}`, and `{{/if}}` in separate
+paragraphs at the same level. The condition must be a boolean. Placeholders
+can span Word runs within a paragraph, including in headers and footers.
+
+For PDF the filled DOCX is passed to the same isolated LibreOffice exporter.
+Missing keys, invalid values, external relationships, macros, unsupported
+fields and unsafe packages fail the job. No template data is fetched from
+a filesystem path or URL supplied in the JSON. Use a macro-free DOCX with
+standard WordprocessingML namespaces. Keep the template under 32 MiB
+uncompressed including at most 6 MiB of XML. Each loop is limited to 1,000
+rows and generated text plus copied row markup to 4 MiB per document.
 
 ## Run with Landlock
 
@@ -85,10 +159,8 @@ docker run --rm --network none --read-only --cap-drop ALL \
   octoconv-document --check-sandbox
 ```
 
-With a [Standalone](https://github.com/tileforge/octoconv/tree/main/deploy/standalone)
-version that includes the `document` profile, add it to `COMPOSE_PROFILES`
-in `deploy/standalone/.env`. Run `docker compose up -d --build` from that
-directory. This enables Office conversions over Worker Protocol v2.
+[Standalone](https://github.com/tileforge/octoconv/tree/main/deploy/standalone) provisions a worker identity
+and manifest for each role using Worker Protocol v2.
 
 The [render manifest](schema/manifest-document-render.json) describes six
 Office-to-PNG pairs. Use a checkout that includes the
@@ -128,40 +200,16 @@ go vet ./...
 go test ./...
 ```
 
-## Word templates
+Verify the manifest, session messages and completion reports for all
+12 conversions with Go 1.27.3 or later. These tests use a local HTTPS
+server and a test converter. They require no Core installation.
 
-Use the optional [document-template manifest](schema/manifest-document-template.json)
-with `operation=template`. Supply a DOCX, a JSON object, then any PNG or
-JPEG attachments in repeated `file` parts. Core sends the image basenames in
-`extensions.template.images`. The worker uses them only as lookup keys.
+```bash
+go test ./internal/convert -run '^TestPairsMatchTheManifestAndFilters$' -v
+go test ./cmd/document-worker -v \
+  -run '^Test(ProtocolV2SessionAndReports|TwelvePairsPostAnAcceptedComplete)$'
+```
 
-| Template text | Result |
-|---|---|
-| `{{ customer.name }}` | A scalar from a nested JSON object |
-| `{{ date \| date }}` | ISO date or RFC 3339 timestamp as DD.MM.YYYY |
-| `{{ amount \| number:2 }}` | Number rounded to 2 decimal places (0–6 allowed) |
-| `{{ total \| currency:EUR }}` | Amount with two decimals and a three-letter currency code |
-| `{{ image part.photo 180 }}` | The attached image named by `part.photo`, 180 pixels wide |
-| `{{ qr number 96 }}` | A QR code for the string in `number` |
+## License
 
-Add `:en` to a formatter for English presentation. Supply totals and taxes
-as numeric data. The template language does not evaluate formulas or scripts.
-Put each image or QR tag in its own paragraph. Widths are optional, from 32 to
-600 pixels. The aspect ratio is preserved.
-
-Start the first cell of a data row with `{{#each items}}` and end the last
-cell with `{{/each}}`. Each object in the array generates one row. Use its
-field names directly or `{{ root.number }}` for a document field. An empty
-list removes the data row. Nested loops are unsupported.
-
-Use `{{#if delivery}}`, optionally `{{else}}`, and `{{/if}}` in separate
-paragraphs at the same level. The condition must be a boolean. Placeholders
-can span Word runs within a paragraph, including in headers and footers.
-
-For PDF the filled DOCX is passed to the same isolated LibreOffice exporter.
-Missing keys, invalid values, external relationships, macros, unsupported
-fields and unsafe packages fail the job. No template data is fetched from
-a filesystem path or URL supplied in the JSON. Use a macro-free DOCX with
-standard WordprocessingML namespaces. Keep the template under 32 MiB
-uncompressed including at most 6 MiB of XML. Each loop is limited to 1,000
-rows and generated text plus copied row markup to 4 MiB per document.
+This repository does not specify a project license.
